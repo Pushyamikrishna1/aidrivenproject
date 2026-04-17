@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<title>First Aid Assistant</title>
+
+<style>
+
+body{
+font-family:Arial;
+background:#111;
+color:white;
+margin:0;
+}
+
+h1{
+text-align:center;
+padding:20px;
+}
+
+#chatbox{
+width:60%;
+margin:auto;
+background:#1e1e1e;
+padding:20px;
+border-radius:10px;
+height:400px;
+overflow-y:auto;
+}
+
+.message{
+margin:10px 0;
+}
+
+.user{
+color:#4ade80;
+}
+
+.bot{
+color:#60a5fa;
+}
+
+#inputArea{
+width:60%;
+margin:auto;
+display:flex;
+margin-top:10px;
+}
+
+#userInput{
+flex:1;
+padding:12px;
+font-size:16px;
+border:none;
+}
+
+button{
+padding:12px;
+background:#2563eb;
+color:white;
+border:none;
+cursor:pointer;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>First Aid Assistant</h1>
+
+<div id="chatbox"></div>
+
+<div id="inputArea">
+
+<input id="userInput" placeholder="Type disease (migraine, fever, burn...)">
+
+<button onclick="sendMessage()">Search</button>
+
+</div>
+
+<h2 style="text-align:center; margin-top:30px;">AI Disease Prediction</h2>
+
+<div id="mlInputArea" style="width:60%; margin:auto; display:flex; gap:10px; margin-top:10px;">
+  <input id="symptomInput" placeholder="Enter comma-separated symptoms" style="flex:1; padding:12px; font-size:16px; border:none;">
+  <button onclick="predictDisease()">Predict</button>
+</div>
+
+<div id="mlResult" style="width:60%; margin:20px auto; background:#161616; padding:16px; border-radius:10px; min-height:80px;"></div>
+
+<script>
+
+function sendMessage(){
+
+let input=document.getElementById("userInput").value.toLowerCase()
+
+let chat=document.getElementById("chatbox")
+
+chat.innerHTML+=`<div class="message user">You: ${input}</div>`
+
+fetch("/firstaid/"+encodeURIComponent(input))
+
+.then(res=>res.json())
+
+.then(data=>{
+
+chat.innerHTML+=`
+<div class="message bot">
+<b>Disease:</b> ${data.name}<br><br>
+<b>Cause:</b> ${data.cause}<br>
+<b>Precaution:</b> ${data.precaution}<br>
+<b>Tablets:</b> ${data.tablets}<br>
+<b>Doctor Needed:</b> ${data.doctor}<br>
+<b>First Aid:</b> ${data.firstaid}
+</div>
+`
+
+chat.scrollTop=chat.scrollHeight
+
+})
+
+document.getElementById("userInput").value=""
+
+}
+
+function predictDisease(){
+  const symptomsText = document.getElementById("symptomInput").value
+  const mlResult = document.getElementById("mlResult")
+  const symptoms = symptomsText.split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+
+  if(symptoms.length === 0){
+    mlResult.innerHTML = '<p style="color:#f87171;">Please enter at least one symptom.</p>'
+    return
+  }
+
+  mlResult.innerHTML = '<p style="color:#60a5fa;">Predicting disease...</p>'
+
+  fetch("/predict-disease-ml", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({symptoms})
+  })
+  .then(res => res.json())
+  .then(data => {
+    if(data.error){
+      mlResult.innerHTML = `<p style="color:#f87171;">${data.error}</p>`
+      return
+    }
+
+    mlResult.innerHTML = `
+      <p><b>Prediction:</b> ${data.prediction}</p>
+      <p><b>Confidence:</b> ${(data.confidence * 100).toFixed(1)}%</p>
+      <p><b>Symptoms:</b> ${data.symptoms.join(", ")}</p>
+      <p><b>Cause:</b> ${data.details.cause}</p>
+      <p><b>Precaution:</b> ${data.details.precaution}</p>
+      <p><b>Tablets:</b> ${data.details.tablets}</p>
+      <p><b>Doctor:</b> ${data.details.doctor}</p>
+      <p><b>First Aid:</b> ${data.details.firstaid}</p>
+    `
+  })
+  .catch(err => {
+    mlResult.innerHTML = `<p style="color:#f87171;">Prediction failed: ${err.message}</p>`
+  })
+}
+
+document.getElementById("userInput").addEventListener("keypress",function(e){
+if(e.key==="Enter"){
+sendMessage()
+}
+})
+
+</script>
+
+</body>
+</html>
